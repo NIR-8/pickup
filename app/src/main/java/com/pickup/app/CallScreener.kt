@@ -10,7 +10,7 @@ import android.telephony.SubscriptionManager
 import android.telephony.TelephonyManager
 import androidx.core.content.ContextCompat
 
-/** On every incoming call: VIP / repeat callers ring through, schedules auto-reply, others are handled by voice. */
+/** On every incoming call: VIP / repeat callers ring through, schedules auto-reply, others are announced with notification actions. */
 class CallScreener : CallScreeningService() {
     private var responded = false
 
@@ -119,18 +119,18 @@ class CallScreener : CallScreeningService() {
             return
         }
 
-        // Start the voice assistant FIRST. If Android refuses, ring normally instead of leaving the call silent.
+        // Start the caller announcement FIRST. If Android refuses, ring normally instead of leaving the call silent.
         try {
             val svc = Intent(this, AssistantService::class.java).putExtra("number", number)
             try { ContextCompat.startForegroundService(this, svc) }
             catch (e0: Exception) { Store.log(this, "  ! Foreground start refused (${e0.javaClass.simpleName}), trying plain start"); startService(svc) }
         } catch (e: Exception) {
             Store.sp(this).edit().putString("voice_last", "blocked: ${e.javaClass.simpleName}").apply()
-            Store.log(this, "  ! Voice could not start (${e.javaClass.simpleName}); ringing normally")
+            Store.log(this, "  ! Caller announcement could not start (${e.javaClass.simpleName}); ringing normally")
             respond(details, allow); return
         }
         respond(details, CallResponse.Builder().setSilenceCall(true).build())
-        Store.log(this, "  -> silenced, asking you")
+        Store.log(this, "  -> silenced, notification actions ready")
         try {
             Notifier.ask(this, number)
             if (!getSystemService(NotificationManager::class.java).areNotificationsEnabled()) {
